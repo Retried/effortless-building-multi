@@ -88,12 +88,6 @@ minecraft {
 
 repositories {
     maven {
-        // location of the maven for Registrate and Flywheel
-        name = 'tterrag maven'
-        url = 'https://maven.tterrag.com'
-    }
-
-    maven {
         url = 'https://www.cursemaven.com'
         content {
             includeGroup "curse.maven"
@@ -109,6 +103,7 @@ repositories {
 
     mavenLocal()
     flatDir {
+        // Flywheel 0.6.10-20 (MIT) is no longer on its maven, this is the file from the official 3.5 jar
         dirs 'libs'
     }
 }
