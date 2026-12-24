@@ -1,0 +1,126 @@
+# Builds the mod on pull requests, and on every push to 1.19 publishes the jar as a GitHub release.
+# A release is published once per mod_version, so raise mod_version in gradle.properties to publish a new one.
+name: Release 1.19
+
+on:
+  push:
+    branches:
+      - '1.19'
+    paths-ignore:
+      - '**.md'
+  pull_request:
+    branches:
+      - '1.19'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    outputs:
+      jar: ${{ steps.jar.outputs.name }}
+      version: ${{ steps.jar.outputs.version }}
+      minecraft: ${{ steps.jar.outputs.minecraft }}
+      tag: ${{ steps.jar.outputs.tag }}
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build
+        run: sh ./gradlew build -x javadoc --console=plain
+
+      - name: Find the mod jar
+        id: jar
+        run: |
+          # The -all jar contains Flywheel and is the one players install
+          mapfile -t jars < <(find build/libs -name '*-all.jar')
+          if [[ ${#jars[@]} -ne 1 ]]; then
+            echo "::error::Expected one mod jar, found ${#jars[@]}: ${jars[*]}"
+            exit 1
+          fi
+          version=$(sed -n 's/^mod_version *= *//p' gradle.properties | tr -d '\r')
+          minecraft=$(sed -n 's/^artifact_minecraft_version *= *//p' gradle.properties | tr -d '\r')
+          built=$(unzip -p "${jars[0]}" META-INF/MANIFEST.MF | sed -n 's/^Implementation-Version: *//p' | tr -d '\r')
+          if [[ ! "$version" =~ ^[0-9][0-9A-Za-z.+-]*$ || "$built" != "$version" ]]; then
+            echo "::error::mod_version is '$version', but the jar says '$built'"
+            exit 1
+          fi
+          {
+            echo "path=${jars[0]}"
+            echo "name=$(basename "${jars[0]}")"
+            echo "version=$version"
+            echo "minecraft=$minecraft"
+            echo "tag=$minecraft-$version"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Upload the mod jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: mod
+          path: ${{ steps.jar.outputs.path }}
+          if-no-files-found: error
+
+  release:
+    name: Publish the GitHub release
+    needs: build
+    # A pull request or a manual run on another branch must not publish
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/1.19'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download the mod jar
+        uses: actions/download-artifact@v4
+        with:
+          name: mod
+          path: dist
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JAR: dist/${{ needs.build.outputs.jar }}
+          TAG: ${{ needs.build.outputs.tag }}
+          VERSION: ${{ needs.build.outputs.version }}
+          MINECRAFT: ${{ needs.build.outputs.minecraft }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "::notice::Release $TAG already exists. Raise mod_version to publish a new one."
+            exit 0
+          fi
+          previous=$(git describe --tags --abbrev=0 --match "$MINECRAFT-*" 2> /dev/null || true)
+          {
+            echo "Unofficial build of Effortless Building by Requios for Minecraft $MINECRAFT and Forge 43.x (LGPL)."
+            echo
+            if [[ -n "$previous" ]]; then
+              echo "Changes since $previous:"
+              git log --no-merges --format='- %s' "$previous..$GITHUB_SHA"
+            else
+              echo "- Fixed a crash while a build mode is active and the held block needs to know who places it, for example Twilight Forest's Spiral Bricks."
+            fi
+          } > release_notes.md
+          gh release create "$TAG" "$JAR" \
+            --target "$GITHUB_SHA" \
+            --title "Effortless Building $VERSION for Minecraft $MINECRAFT" \
+            --notes-file release_notes.md
