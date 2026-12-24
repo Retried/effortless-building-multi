@@ -281,7 +281,7 @@ public class BuilderChain {
             }
 
             //Find new blockstate
-            blockEntry.setItemAndFindNewBlockState(itemStack, player.level, originalDirection, clickedFace, relativeHitVec);
+            blockEntry.setItemAndFindNewBlockState(itemStack, player, originalDirection, clickedFace, relativeHitVec);
 
             //Filter on new blockstate
             if (EffortlessBuildingClient.BUILDER_FILTER.filterOnNewBlockState(blockEntry, player)) {

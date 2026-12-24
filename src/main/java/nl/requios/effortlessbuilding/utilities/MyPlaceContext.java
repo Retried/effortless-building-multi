@@ -3,19 +3,22 @@ package nl.requios.effortlessbuilding.utilities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
+import javax.annotation.Nullable;
+
 // Version of DirectionalPlaceContext with hitVec
 public class MyPlaceContext extends BlockPlaceContext {
     private final Direction direction;
 
-    public MyPlaceContext(Level level, BlockPos blockPos, Direction direction, ItemStack itemStack, Direction clickedFace, Vec3 relativeHitVec) {
+    public MyPlaceContext(Level level, @Nullable Player player, BlockPos blockPos, Direction direction, ItemStack itemStack, Direction clickedFace, Vec3 relativeHitVec) {
 
-        super(level, null, InteractionHand.MAIN_HAND, itemStack, new BlockHitResult(
+        super(level, player, InteractionHand.MAIN_HAND, itemStack, new BlockHitResult(
                 Vec3.atLowerCornerOf(blockPos).add(relativeHitVec), clickedFace, blockPos, false));
         this.direction = direction;
     }
