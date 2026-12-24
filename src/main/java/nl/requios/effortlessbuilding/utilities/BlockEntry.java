@@ -4,9 +4,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
@@ -44,7 +44,7 @@ public class BlockEntry {
         rotation = blockEntry.rotation;
     }
 
-    public void setItemAndFindNewBlockState(ItemStack itemStack, Level world, Direction originalDirection, Direction clickedFace, Vec3 relativeHitVec) {
+    public void setItemAndFindNewBlockState(ItemStack itemStack, Player player, Direction originalDirection, Direction clickedFace, Vec3 relativeHitVec) {
         this.item = itemStack.getItem();
 
         //Find new blockstate with right direction
@@ -53,7 +53,8 @@ public class BlockEntry {
         if (rotation != null) direction = rotation.rotate(direction);
         direction = applyMirror(direction);
         //TODO mirror and rotate relativeHitVec?
-        var blockPlaceContext = new MyPlaceContext(world, blockPos, direction, itemStack, clickedFace, relativeHitVec);
+        //Some blocks need to know who places them and crash without a player
+        var blockPlaceContext = new MyPlaceContext(player.level, player, blockPos, direction, itemStack, clickedFace, relativeHitVec);
         newBlockState = block.getStateForPlacement(blockPlaceContext);
         applyMirrorToBlockState();
     }
